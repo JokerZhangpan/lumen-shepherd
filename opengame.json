@@ -1,0 +1,12 @@
+{
+  "controls": [
+    "mouse",
+    "keyboard"
+  ],
+  "description": "You are the shepherd of the night meadow. Your lantern is the only light a flock of fireflies will follow, and home is a hollow tree across the dark. Guide the flock through 15 handcrafted levels: shadow bats dive to snatch your fireflies, thorns tear at the flock, gusts shove it off course, and darkness dims your light. Pulse to scatter and dodge, or douse your lantern so bats lose their target. Bring enough fireflies home before night ends. Mouse to lead, Space to pulse, Shift to douse.",
+  "genre": "puzzle-casual",
+  "kind": "game",
+  "players": "single",
+  "tagline": "Guide a flock of fireflies home with your lantern — dodge shadow bats, thorns and the dark.",
+  "title": "Lumen Shepherd"
+}

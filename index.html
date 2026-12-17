@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Lumen Shepherd</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #050914; }
+  body {
+    font-family: "Segoe UI", "Trebuchet MS", Verdana, system-ui, sans-serif;
+    color: #eaf2ff; -webkit-user-select: none; user-select: none;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  #game { position: fixed; inset: 0; display: block; cursor: none; }
+  button { min-height: 40px; font-family: inherit; cursor: pointer; }
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; top: 0; left: 0; right: 0; padding: 12px 16px; display: none;
+    pointer-events: none; z-index: 5; }
+  #hud.on { display: block; }
+  .hud-row { display: flex; align-items: flex-start; gap: 12px; }
+  .hud-card { background: rgba(8,14,32,.72); border: 1px solid rgba(150,190,255,.22);
+    border-radius: 12px; padding: 8px 14px; backdrop-filter: blur(6px); }
+  #hud-level { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #9fc2ff; }
+  #hud-objective { font-size: 17px; font-weight: 700; margin-top: 2px; }
+  #hud-objective b { color: #ffe98a; }
+  #hud-timerwrap { flex: 1; max-width: 420px; margin: 4px auto 0; }
+  #hud-timerbar-bg { height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden;
+    border: 1px solid rgba(150,190,255,.25); }
+  #hud-timerbar { height: 100%; width: 100%; background: linear-gradient(90deg,#57d9a3,#ffe98a); transition: width .2s linear; }
+  #hud-timerbar.low { background: linear-gradient(90deg,#ff5d5d,#ffb35d); }
+  #hud-time { text-align: center; font-size: 13px; margin-top: 4px; color: #cfe0ff; font-variant-numeric: tabular-nums; }
+  .hud-btns { display: flex; gap: 8px; pointer-events: auto; margin-left: auto; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(150,190,255,.3);
+    background: rgba(8,14,32,.78); color: #eaf2ff; font-size: 19px; display: flex; align-items: center; justify-content: center; }
+  .icon-btn:hover { background: rgba(30,48,92,.9); }
+  #hud-status { position: fixed; left: 16px; bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    display: none; gap: 8px; z-index: 5; pointer-events: none; }
+  #hud-status.on { display: flex; }
+  .pill { background: rgba(8,14,32,.72); border: 1px solid rgba(150,190,255,.22); border-radius: 999px;
+    padding: 6px 13px; font-size: 13px; color: #cfe0ff; }
+  .pill b { color: #ffe98a; }
+  .pill.warn { border-color: rgba(255,120,120,.6); color: #ffc9c9; }
+  .pill.active { border-color: #ffe98a; color: #ffe98a; }
+  #wind-ind { position: fixed; right: 16px; bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    z-index: 5; pointer-events: none; display: none; }
+  #wind-ind.on { display: block; }
+  /* ---------- Overlays ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    background: rgba(3,6,16,.55); padding: 20px; overflow-y: auto; }
+  .overlay.on { display: flex; }
+  .panel { background: linear-gradient(160deg, rgba(16,26,54,.97), rgba(8,13,30,.97));
+    border: 1px solid rgba(150,190,255,.28); border-radius: 20px; padding: 30px 34px;
+    max-width: 640px; width: 100%; box-shadow: 0 24px 70px rgba(0,0,0,.6); text-align: center; }
+  .panel.wide { max-width: 860px; }
+  h1.game-title { font-size: clamp(38px, 6vw, 58px); font-weight: 800; letter-spacing: .02em;
+    background: linear-gradient(180deg,#fff6c9,#ffd94d 55%,#ff9d3c); -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none; line-height: 1.05; }
+  .subtitle { color: #a9c4f5; font-size: 16px; margin-top: 8px; line-height: 1.5; }
+  .btn { border: 1px solid rgba(150,190,255,.35); background: rgba(38,58,110,.85); color: #eaf2ff;
+    border-radius: 12px; padding: 10px 22px; font-size: 16px; font-weight: 600; }
+  .btn:hover { background: rgba(56,82,150,.95); }
+  .btn.primary { background: linear-gradient(180deg,#ffcf4d,#f59d23); color: #2a1a02; border-color: #ffe98a; }
+  .btn.primary:hover { background: linear-gradient(180deg,#ffdc74,#ffab2e); }
+  .btn:disabled { opacity: .38; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .credits { margin-top: 22px; font-size: 12.5px; color: #7e93bd; }
+  .howto-grid { text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin-top: 18px; font-size: 14.5px; line-height: 1.5; color: #d5e3fb; }
+  @media (max-width: 620px) { .howto-grid { grid-template-columns: 1fr; } }
+  .howto-grid b { color: #ffe98a; }
+  kbd { background: #1c2c52; border: 1px solid #47639f; border-bottom-width: 3px; border-radius: 6px;
+    padding: 1px 7px; font-family: inherit; font-size: 13px; color: #fff; white-space: nowrap; }
+  h2.panel-title { font-size: 30px; font-weight: 800; color: #fff3b0; }
+  .panel p.body { color: #c6d6f6; line-height: 1.55; margin-top: 10px; font-size: 15.5px; }
+  .stars-big { font-size: 54px; letter-spacing: 10px; margin: 12px 0 2px; height: 66px; }
+  .stars-big span { color: #33456e; display: inline-block; }
+  .stars-big span.earned { color: #ffd94d; text-shadow: 0 0 22px rgba(255,210,70,.8); animation: starpop .55s cubic-bezier(.2,1.6,.4,1) both; }
+  .stars-big span.earned:nth-child(2) { animation-delay: .22s; }
+  .stars-big span.earned:nth-child(3) { animation-delay: .44s; }
+  @keyframes starpop { from { transform: scale(.2) rotate(-40deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+  .stat-line { display: flex; justify-content: center; gap: 26px; flex-wrap: wrap; margin-top: 8px; font-size: 15px; color: #c6d6f6; }
+  .stat-line b { color: #ffe98a; font-size: 19px; display: block; }
+  /* Level select */
+  .chapter-title { text-align: left; font-size: 14px; letter-spacing: .1em; text-transform: uppercase;
+    color: #9fc2ff; margin: 20px 0 10px; }
+  .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 620px) { .level-grid { grid-template-columns: repeat(3, 1fr); } }
+  .lvl-btn { border-radius: 14px; border: 1px solid rgba(150,190,255,.3); background: rgba(30,46,92,.8);
+    color: #eaf2ff; padding: 10px 6px 8px; min-height: 78px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .lvl-btn:hover:not(:disabled) { background: rgba(48,72,138,.95); }
+  .lvl-btn .num { font-size: 21px; font-weight: 800; }
+  .lvl-btn .nm { font-size: 11px; color: #a9c4f5; line-height: 1.2; }
+  .lvl-btn .st { font-size: 13px; color: #ffd94d; letter-spacing: 2px; min-height: 16px; }
+  .lvl-btn .st .off { color: #33456e; }
+  .lvl-btn:disabled { opacity: .45; }
+  .lvl-btn.done { border-color: rgba(255,217,77,.55); }
+  #toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%) translateY(-8px); z-index: 8;
+    background: rgba(8,14,32,.9); border: 1px solid rgba(255,217,77,.5); color: #ffe98a; border-radius: 999px;
+    padding: 8px 20px; font-size: 15px; font-weight: 600; opacity: 0; pointer-events: none; transition: all .25s; }
+  #toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #flash { position: fixed; inset: 0; background: radial-gradient(ellipse at center, transparent 40%, rgba(255,40,40,.5));
+    opacity: 0; pointer-events: none; z-index: 6; }
+  .touch-btns { position: fixed; right: 16px; bottom: calc(64px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    z-index: 5; display: none; gap: 10px; }
+  body.touch .touch-btns.on { display: flex; }
+  .touch-btns button { width: 62px; height: 62px; border-radius: 50%; font-size: 13px; font-weight: 700;
+    background: rgba(8,14,32,.8); color: #ffe98a; border: 1px solid rgba(255,217,77,.5); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-row">
+    <div class="hud-card">
+      <div id="hud-level">Level 1</div>
+      <div id="hud-objective">Deliver <b>0 / 8</b> fireflies</div>
+    </div>
+    <div id="hud-timerwrap">
+      <div id="hud-timerbar-bg"><div id="hud-timerbar"></div></div>
+      <div id="hud-time">1:15</div>
+    </div>
+    <div class="hud-btns">
+      <button class="icon-btn" id="btn-mute" title="Mute (M)" aria-label="Mute">🔊</button>
+      <button class="icon-btn" id="btn-pause" title="Pause (P)" aria-label="Pause">⏸</button>
+    </div>
+  </div>
+</div>
+<div id="hud-status">
+  <div class="pill" id="pill-alive">🪰 <b>12</b> in flock</div>
+  <div class="pill" id="pill-pulse">✦ Pulse ready</div>
+  <div class="pill" id="pill-dim" style="display:none">🌙 Lantern dimmed</div>
+</div>
+<div id="wind-ind"><div class="pill warn" id="wind-pill">🍃 Gust →</div></div>
+<div class="touch-btns" id="touch-btns">
+  <button id="tb-dim">DIM</button>
+  <button id="tb-pulse">PULSE</button>
+</div>
+<div id="toast"></div>
+<div id="flash"></div>
+
+<!-- TITLE -->
+<div class="overlay on" id="screen-title">
+  <div class="panel">
+    <h1 class="game-title">Lumen Shepherd</h1>
+    <p class="subtitle">You are the keeper of the last lantern. A flock of fireflies follows your light —
+    guide them home to the great tree hollow before the night runs out. Beware the bats, the thorns, and the wind.</p>
+    <div class="btn-row">
+      <button class="btn primary" id="btn-play">▶ &nbsp;Play</button>
+      <button class="btn" id="btn-levels">Level Select</button>
+      <button class="btn" id="btn-howto">How to Play</button>
+    </div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn" id="btn-mute2">🔊 Sound On</button>
+      <button class="btn" id="btn-reset" style="font-size:13px;opacity:.75">Reset Progress</button>
+    </div>
+    <p class="credits">A game by jokerzhang · Made for OpenGame Game Jam #1 · Progress saves in this browser</p>
+  </div>
+</div>
+
+<!-- HOW TO -->
+<div class="overlay" id="screen-howto">
+  <div class="panel wide">
+    <h2 class="panel-title">How to Play</h2>
+    <div class="howto-grid">
+      <div>🖱️ <b>Move mouse</b> — your lantern. Fireflies flock toward its light. Lead them from the glowing grove to the <b>home tree hollow</b>. No mouse? Steer with <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> instead.</div>
+      <div>🎯 <b>Quota</b> — deliver the required number before the timer ends. If too many are lost to ever reach the quota, the night is lost.</div>
+      <div><kbd>Space</kbd> / <b>Click</b> — <b>Pulse</b>: a burst of light that scatters the flock outward. Perfect for dodging a bat's dive.</div>
+      <div><kbd>Shift</kbd> (hold) / <b>Right-mouse</b> (hold) — <b>Dim</b> the lantern: fireflies stop and hover, and bats lose interest in them.</div>
+      <div>🦇 <b>Shadow bats</b> dive at the flock. They hover and screech first — pulse or dim when you see their eyes flash!</div>
+      <div>🌿 <b>Thorn brambles</b> kill any firefly that touches them. Route around — or pulse strays clear.</div>
+      <div>🍃 <b>Gusts</b> blow periodically (watch the leaves and the wind pill). Compensate by leading the flock upwind.</div>
+      <div>🌑 <b>Darkness pools</b> shrink your lantern's light. Cross them quickly, or skirt around.</div>
+      <div><kbd>R</kbd> restart level · <kbd>P</kbd> / <kbd>Esc</kbd> pause · <kbd>M</kbd> mute</div>
+      <div>⭐ Earn up to <b>3 stars</b> per level: finish the quota, lose few fireflies, and finish fast.</div>
+    </div>
+    <div class="btn-row"><button class="btn primary" id="btn-howto-back">Got it</button></div>
+  </div>
+</div>
+
+<!-- LEVEL SELECT -->
+<div class="overlay" id="screen-levels">
+  <div class="panel wide">
+    <h2 class="panel-title">Choose a Level</h2>
+    <div id="level-list"></div>
+    <div class="btn-row"><button class="btn" id="btn-levels-back">← Back</button></div>
+  </div>
+</div>
+
+<!-- PAUSE -->
+<div class="overlay" id="screen-pause">
+  <div class="panel">
+    <h2 class="panel-title">Paused</h2>
+    <p class="body">The fireflies wait in the dark, holding their breath.</p>
+    <div class="btn-row" style="flex-direction:column;align-items:center">
+      <button class="btn primary" id="btn-resume" style="width:230px">Resume</button>
+      <button class="btn" id="btn-restart" style="width:230px">Restart Level (R)</button>
+      <button class="btn" id="btn-quit" style="width:230px">Level Select</button>
+    </div>
+  </div>
+</div>
+
+<!-- COMPLETE -->
+<div class="overlay" id="screen-complete">
+  <div class="panel">
+    <h2 class="panel-title">Home Safe!</h2>
+    <div class="stars-big" id="complete-stars"><span>★</span><span>★</span><span>★</span></div>
+    <div class="stat-line">
+      <div><b id="cs-delivered">0</b>Delivered</div>
+      <div><b id="cs-lost">0</b>Lost</div>
+      <div><b id="cs-time">0s</b>Time left</div>
+      <div><b id="cs-score">0</b>Score</div>
+    </div>
+    <p class="body" id="cs-note"></p>
+    <div class="btn-row">
+      <button class="btn" id="btn-replay">Replay</button>
+      <button class="btn" id="btn-tomap">Level Select</button>
+      <button class="btn primary" id="btn-next">Next Level →</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div class="overlay" id="screen-gameover">
+  <div class="panel">
+    <h2 class="panel-title" style="color:#ff9d9d">The Night Wins</h2>
+    <p class="body" id="go-reason">Time ran out.</p>
+    <div class="stat-line">
+      <div><b id="go-delivered">0</b>Delivered</div>
+      <div><b id="go-needed">0</b>Needed</div>
+      <div><b id="go-lost">0</b>Lost</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="btn-go-map">Level Select</button>
+      <button class="btn primary" id="btn-retry">Try Again (R)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   LUMEN SHEPHERD — an original arcade-puzzle game
+   Guide a flock of fireflies home with your lantern light.
+   All code, art and audio are original and generated in-file.
+   ============================================================ */
+
+/* ---------------- Save data ---------------- */
+const SAVE_KEY = "lumenShepherdSaveV1";
+let save = { stars: {}, scores: {}, muted: false };
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) { const p = JSON.parse(raw); if (p && p.stars) save = p; }
+} catch (e) { /* storage unavailable: play session-only */ }
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+function isUnlocked(i) { return i === 0 || (save.stars[i - 1] || 0) > 0; }
+function totalStars() { let t = 0; for (const k in save.stars) t += save.stars[k]; return t; }
+
+/* ---------------- Levels ----------------
+   World coordinates. spawn/goal in world units.
+   brambles: {x,y,r}  darkness: {x,y,r}
+   wind: {dir (radians, 0 = blowing right), strength, cycle, active}
+   bats: count. */
+const LEVELS = [
+  { name:"First Light",      ch:0, W:1500,H:900,  flock:12, quota:8,  time:75,  spawn:{x:170,y:450},  goal:{x:1330,y:450}, brambles:[], darkness:[], bats:0, wind:null },
+  { name:"Bramble Path",     ch:0, W:1600,H:900,  flock:14, quota:10, time:85,  spawn:{x:160,y:450},  goal:{x:1440,y:450}, brambles:[{x:800,y:450,r:74}], darkness:[], bats:0, wind:null },
+  { name:"Thorn Turn",       ch:0, W:1650,H:950,  flock:16, quota:12, time:95,  spawn:{x:170,y:760},  goal:{x:1480,y:190}, brambles:[{x:640,y:520,r:70},{x:1010,y:430,r:78},{x:830,y:180,r:60}], darkness:[], bats:0, wind:null },
+  { name:"Wings in the Dark",ch:0, W:1650,H:950,  flock:16, quota:12, time:100, spawn:{x:170,y:480},  goal:{x:1480,y:480}, brambles:[{x:825,y:200,r:62},{x:825,y:760,r:62}], darkness:[], bats:1, wind:null },
+  { name:"The Narrow Way",   ch:0, W:1700,H:950,  flock:18, quota:13, time:105, spawn:{x:160,y:475},  goal:{x:1540,y:475}, brambles:[{x:560,y:300,r:66},{x:560,y:650,r:66},{x:1140,y:300,r:66},{x:1140,y:650,r:66},{x:850,y:475,r:56}], darkness:[], bats:1, wind:null },
+  { name:"Bramblewood Gate", ch:1, W:1750,H:1000, flock:18, quota:13, time:110, spawn:{x:170,y:820},  goal:{x:1580,y:180}, brambles:[{x:520,y:560,r:72},{x:900,y:640,r:80},{x:1230,y:380,r:72},{x:760,y:220,r:58}], darkness:[], bats:2, wind:null },
+  { name:"First Gusts",      ch:1, W:1750,H:1000, flock:18, quota:13, time:110, spawn:{x:170,y:500},  goal:{x:1580,y:500}, brambles:[{x:875,y:500,r:70}], darkness:[], bats:1, wind:{dir:Math.PI, strength:95, cycle:9, active:4} },
+  { name:"Crosswind Hollow", ch:1, W:1800,H:1000, flock:20, quota:14, time:115, spawn:{x:170,y:180},  goal:{x:1630,y:820}, brambles:[{x:620,y:640,r:70},{x:1180,y:360,r:70}], darkness:[], bats:1, wind:{dir:Math.PI/2, strength:105, cycle:8, active:3.5} },
+  { name:"Thornstorm",       ch:1, W:1800,H:1050, flock:20, quota:15, time:120, spawn:{x:170,y:525},  goal:{x:1630,y:525}, brambles:[{x:560,y:300,r:64},{x:560,y:750,r:64},{x:900,y:525,r:76},{x:1240,y:300,r:64},{x:1240,y:750,r:64}], darkness:[], bats:2, wind:{dir:0, strength:100, cycle:10, active:4} },
+  { name:"Pools of Night",   ch:1, W:1850,H:1050, flock:20, quota:15, time:125, spawn:{x:170,y:525},  goal:{x:1680,y:525}, brambles:[{x:1300,y:250,r:60},{x:1300,y:800,r:60}], darkness:[{x:700,y:525,r:210},{x:1150,y:525,r:190}], bats:1, wind:null },
+  { name:"Storm Hollow",     ch:2, W:1900,H:1050, flock:22, quota:16, time:130, spawn:{x:170,y:850},  goal:{x:1730,y:200}, brambles:[{x:700,y:600,r:72},{x:1200,y:450,r:72}], darkness:[{x:950,y:800,r:180}], bats:2, wind:{dir:-Math.PI/3, strength:110, cycle:9, active:4} },
+  { name:"The Long Dark",    ch:2, W:1950,H:1100, flock:22, quota:16, time:135, spawn:{x:170,y:550},  goal:{x:1780,y:550}, brambles:[{x:600,y:550,r:66},{x:1350,y:550,r:66}], darkness:[{x:975,y:300,r:220},{x:975,y:820,r:220}], bats:2, wind:{dir:Math.PI, strength:95, cycle:11, active:4} },
+  { name:"Gauntlet",         ch:2, W:2000,H:1100, flock:24, quota:17, time:140, spawn:{x:170,y:550},  goal:{x:1830,y:550}, brambles:[{x:520,y:350,r:62},{x:520,y:750,r:62},{x:1000,y:550,r:80},{x:1480,y:350,r:62},{x:1480,y:750,r:62}], darkness:[{x:1000,y:180,r:170}], bats:3, wind:{dir:Math.PI/2, strength:100, cycle:9, active:3.5} },
+  { name:"Eye of the Storm", ch:2, W:2050,H:1150, flock:24, quota:18, time:145, spawn:{x:180,y:960},  goal:{x:1870,y:190}, brambles:[{x:650,y:680,r:70},{x:1025,y:480,r:76},{x:1400,y:700,r:70},{x:1025,y:950,r:58}], darkness:[{x:1025,y:575,r:230}], bats:3, wind:{dir:Math.PI*0.85, strength:120, cycle:8, active:4} },
+  { name:"The Last Lantern", ch:2, W:2100,H:1150, flock:26, quota:19, time:155, spawn:{x:180,y:575},  goal:{x:1920,y:575}, brambles:[{x:560,y:300,r:66},{x:560,y:850,r:66},{x:1050,y:575,r:84},{x:1540,y:300,r:66},{x:1540,y:850,r:66}], darkness:[{x:800,y:575,r:190},{x:1300,y:575,r:190}], bats:3, wind:{dir:0, strength:115, cycle:9, active:4} },
+];
+const CHAPTERS = ["Chapter I — The Meadow", "Chapter II — Bramblewood", "Chapter III — Storm Hollow"];
+
+/* ---------------- Canvas / viewport ---------------- */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let VW = 0, VH = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR);
+  canvas.style.width = VW + "px"; canvas.style.height = VH + "px";
+}
+window.addEventListener("resize", resize); resize();
+
+/* ---------------- Audio (synthesized, original) ---------------- */
+const AudioSys = {
+  ctx: null, master: null, musicGain: null, started: false, musicTimer: null, noteIdx: 0,
+  init() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = save.muted ? 0 : 0.9;
+      this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.16;
+      this.musicGain.connect(this.master);
+      this.started = true; this.startPad(); this.schedulePlucks();
+    } catch (e) { /* no audio: game still plays */ }
+  },
+  setMuted(m) { if (this.master && this.ctx) this.master.gain.linearRampToValueAtTime(m ? 0 : 0.9, this.ctx.currentTime + 0.1); },
+  startPad() {
+    const c = this.ctx; if (!c) return;
+    const freqs = [110, 164.81, 220, 277.18]; // A2 E3 A3 C#4 — gentle open chord
+    freqs.forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+      o.type = i < 2 ? "sine" : "triangle"; o.frequency.value = f;
+      g.gain.value = 0.05;
+      lfo.frequency.value = 0.07 + i * 0.031; lg.gain.value = 0.028;
+      lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(this.musicGain);
+      o.start(); lfo.start();
+    });
+  },
+  schedulePlucks() {
+    const scale = [440, 523.25, 587.33, 659.25, 783.99, 880]; // A major pentatonic-ish
+    const tick = () => {
+      if (!this.ctx) return;
+      if (Math.random() < 0.82) {
+        const f = scale[Math.floor(Math.random() * scale.length)] * (Math.random() < 0.25 ? 0.5 : 1);
+        this.pluck(f, 0.05 + Math.random() * 0.03);
+      }
+      this.musicTimer = setTimeout(tick, 620 + Math.random() * 900);
+    };
+    tick();
+  },
+  pluck(freq, vol) {
+    const c = this.ctx; if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    const t = c.currentTime;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    o.connect(g); g.connect(this.musicGain); o.start(t); o.stop(t + 1.5);
+  },
+  tone(freq, dur, type, vol, slideTo, dest) {
+    if (!this.ctx) return;
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, c.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.15, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+    o.connect(g); g.connect(dest || this.master); o.start(); o.stop(c.currentTime + dur + 0.05);
+  },
+  noise(dur, vol, freq) {
+    if (!this.ctx) return;
+    const c = this.ctx, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq || 900; f.Q.value = 0.8;
+    const g = c.createGain(); g.gain.value = vol || 0.2;
+    src.connect(f); f.connect(g); g.connect(this.master); src.start();
+  },
+  chime() { this.tone(1318.5, 0.5, "sine", 0.14); setTimeout(() => this.tone(1760, 0.6, "sine", 0.11), 60); },
+  whoosh() { this.noise(0.35, 0.28, 700); },
+  screech() { this.tone(1900, 0.42, "sawtooth", 0.07, 700); },
+  thud() { this.tone(160, 0.25, "sine", 0.3, 55); this.noise(0.15, 0.15, 300); },
+  win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.pluck(f, 0.14), i * 130)); },
+  lose() { [392, 329.63, 261.63].forEach((f, i) => setTimeout(() => this.tone(f, 0.5, "triangle", 0.12), i * 170)); },
+};
+
+/* ---------------- Input ---------------- */
+const mouse = { x: VW / 2, y: VH / 2, down: false, rdown: false, inside: true };
+const keys = {};
+let dimHeld = false;
+window.addEventListener("mousemove", e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true; state.kb = null; });
+window.addEventListener("mousedown", e => {
+  AudioSys.init();
+  if (e.button === 0) { mouse.down = true; if (state.mode === "play") doPulse(); }
+  if (e.button === 2) mouse.rdown = true;
+});
+window.addEventListener("mouseup", e => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.rdown = false; });
+window.addEventListener("contextmenu", e => e.preventDefault());
+window.addEventListener("touchstart", e => { document.body.classList.add("touch"); AudioSys.init();
+  const t = e.touches[0]; if (t) { mouse.x = t.clientX; mouse.y = t.clientY; } }, { passive: true });
+window.addEventListener("touchmove", e => { const t = e.touches[0]; if (t) { mouse.x = t.clientX; mouse.y = t.clientY; } }, { passive: true });
+window.addEventListener("keydown", e => {
+  AudioSys.init();
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat && state.mode === "play" && !state.paused) doPulse(); }
+  keys[e.code] = true;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") dimHeld = true;
+  if (e.code === "KeyR" && (state.mode === "play" || state.mode === "over" || state.mode === "done")) startLevel(state.levelIdx);
+  // Keyboard-only steering: arrows / WASD walk the lantern (mouse takes over again on move)
+  const STEER = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+  if (STEER[e.code] && state.mode === "play" && !state.paused) {
+    e.preventDefault();
+    if (!state.kb) state.kb = { x: mouse.x, y: mouse.y };
+    state.kb.x = clamp(state.kb.x + STEER[e.code][0] * 56, 12, VW - 12);
+    state.kb.y = clamp(state.kb.y + STEER[e.code][1] * 56, 12, VH - 12);
+  }
+  if ((e.code === "KeyP" || e.code === "Escape") && state.mode === "play") togglePause();
+  if (e.code === "KeyM") toggleMute();
+});
+window.addEventListener("keyup", e => { keys[e.code] = false;
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") dimHeld = keys["ShiftLeft"] || keys["ShiftRight"] || false; });
+window.addEventListener("blur", () => { if (state.mode === "play" && !state.paused) setPaused(true); mouse.rdown = false; dimHeld = false; });
+document.addEventListener("visibilitychange", () => { if (document.hidden && state.mode === "play" && !state.paused) setPaused(true); });
+
+/* ---------------- Game state ---------------- */
+const state = {
+  mode: "title", // title | play | done | over
+  paused: false, levelIdx: 0, time: 0, timeLeft: 0,
+  delivered: 0, lost: 0, score: 0,
+  flies: [], bats: [], parts: [], floaters: [],
+  cam: { x: 0, y: 0 }, shake: 0, hitstop: 0, flashT: 0,
+  lantern: { x: 0, y: 0, r: 280 }, pulseCd: 0, pulseFx: [],
+  windNow: { active: false, x: 0, y: 0, phase: 0 },
+  dimmed: false, ended: false, ambient: [], titleFlies: [], kb: null,
+};
+function rand(a, b) { return a + Math.random() * (b - a); }
+function dist2(ax, ay, bx, by) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+function makeTitleFlies() {
+  state.titleFlies = [];
+  for (let i = 0; i < 46; i++) state.titleFlies.push({
+    x: rand(0, 2200), y: rand(0, 1200), vx: rand(-16, 16), vy: rand(-12, 12),
+    ph: rand(0, Math.PI * 2), s: rand(1.4, 2.6),
+  });
+}
+makeTitleFlies();
+
+function startLevel(idx) {
+  const L = LEVELS[idx];
+  state.levelIdx = idx; state.mode = "play"; state.paused = false; state.ended = false;
+  state.time = 0; state.timeLeft = L.time; state.delivered = 0; state.lost = 0; state.score = 0;
+  state.flies = []; state.bats = []; state.parts = []; state.floaters = []; state.pulseFx = [];
+  state.shake = 0; state.hitstop = 0; state.pulseCd = 0; state.dimmed = false;
+  for (let i = 0; i < L.flock; i++) {
+    const a = rand(0, Math.PI * 2), rr = rand(8, 74);
+    state.flies.push({
+      x: L.spawn.x + Math.cos(a) * rr, y: L.spawn.y + Math.sin(a) * rr,
+      vx: rand(-20, 20), vy: rand(-20, 20), ph: rand(0, Math.PI * 2),
+      trail: [], alive: true, seed: Math.random() * 1000,
+    });
+  }
+  for (let i = 0; i < L.bats; i++) {
+    state.bats.push({
+      x: rand(L.W * 0.35, L.W * 0.7), y: rand(120, L.H - 120), vx: 0, vy: 0,
+      st: "patrol", t: rand(1, 3), tx: 0, ty: 0, diveX: 0, diveY: 0, seed: Math.random() * 1000,
+    });
+  }
+  state.ambient = [];
+  for (let i = 0; i < 60; i++) state.ambient.push({ x: rand(0, L.W), y: rand(0, L.H), ph: rand(0, 6.28), s: rand(0.7, 1.8), drift: rand(4, 14) });
+  state.lantern.x = L.spawn.x; state.lantern.y = L.spawn.y;
+  state.cam.x = clamp(L.spawn.x - VW / 2, 0, Math.max(0, L.W - VW));
+  state.cam.y = clamp(L.spawn.y - VH / 2, 0, Math.max(0, L.H - VH));
+  showScreen(null);
+  document.getElementById("hud").classList.add("on");
+  document.getElementById("hud-status").classList.add("on");
+  document.getElementById("touch-btns").classList.add("on");
+  document.getElementById("hud-level").textContent = "Level " + (idx + 1) + " · " + L.name;
+  toast("Guide " + L.quota + " fireflies home!");
+  updateHUD();
+}
+
+function doPulse() {
+  if (state.pulseCd > 0 || state.paused || state.ended) return;
+  state.pulseCd = 1.1;
+  const lx = state.lantern.x, ly = state.lantern.y;
+  state.pulseFx.push({ x: lx, y: ly, r: 10, a: 0.9 });
+  for (const f of state.flies) {
+    const d = Math.sqrt(dist2(f.x, f.y, lx, ly)) || 1;
+    if (d < 340) { const p = (1 - d / 340) * 430 + 130; f.vx += (f.x - lx) / d * p; f.vy += (f.y - ly) / d * p; }
+  }
+  burst(lx, ly, 14, "#ffe98a", 190, 0.5);
+  AudioSys.whoosh();
+}
+
+function burst(x, y, n, color, spd, life) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), s = rand(spd * 0.3, spd);
+    state.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(life * 0.5, life), max: life, color, r: rand(1.2, 2.8) });
+  }
+}
+function floater(x, y, txt, color) { state.floaters.push({ x, y, txt, color: color || "#ffe98a", life: 1.1 }); }
+
+/* ---------------- Simulation (fixed timestep) ---------------- */
+const DT = 1 / 60;
+function step(dt) {
+  const L = LEVELS[state.levelIdx];
+  state.time += dt;
+  if (state.pulseCd > 0) state.pulseCd -= dt;
+  state.dimmed = dimHeld || mouse.rdown || touchDim;
+  // Lantern world position (mouse, or keyboard-steered point)
+  const anchor = state.kb || mouse;
+  const lx = anchor.x + state.cam.x, ly = anchor.y + state.cam.y;
+  state.lantern.x += (lx - state.lantern.x) * Math.min(1, dt * 22);
+  state.lantern.y += (ly - state.lantern.y) * Math.min(1, dt * 22);
+  // Darkness shrinks the light
+  let inDark = false;
+  for (const d of L.darkness) if (dist2(state.lantern.x, state.lantern.y, d.x, d.y) < d.r * d.r) inDark = true;
+  const targetR = state.dimmed ? 90 : (inDark ? 150 : 285);
+  state.lantern.r += (targetR - state.lantern.r) * Math.min(1, dt * 6);
+  // Wind
+  state.windNow.active = false;
+  if (L.wind) {
+    const ph = state.time % L.wind.cycle;
+    if (ph < L.wind.active) {
+      state.windNow.active = true;
+      state.windNow.x = Math.cos(L.wind.dir) * L.wind.strength;
+      state.windNow.y = Math.sin(L.wind.dir) * L.wind.strength;
+      state.windNow.phase = ph / L.wind.active;
+      if (Math.random() < dt * 22) {
+        state.parts.push({ x: state.cam.x + rand(-40, VW + 40), y: state.cam.y + rand(0, VH),
+          vx: state.windNow.x * rand(1.6, 2.6), vy: state.windNow.y * rand(1.6, 2.6) + rand(-14, 14),
+          life: rand(0.8, 1.6), max: 1.6, color: "#a8d88a", r: rand(2, 4), leaf: true });
+      }
+    }
+  }
+  // Fireflies — boids + lantern attraction
+  const flies = state.flies, R = state.lantern.r;
+  for (const f of flies) {
+    let sx = 0, sy = 0, ax = 0, ay = 0, cx = 0, cy = 0, n = 0;
+    for (const o of flies) {
+      if (o === f) continue;
+      const d2 = dist2(f.x, f.y, o.x, o.y);
+      if (d2 < 3600) { // 60px neighbourhood
+        n++; ax += o.vx; ay += o.vy; cx += o.x; cy += o.y;
+        if (d2 < 484 && d2 > 0.01) { const d = Math.sqrt(d2); sx += (f.x - o.x) / d * (22 - d) * 6; sy += (f.y - o.y) / d * (22 - d) * 6; }
+      }
+    }
+    let fx = sx * 3.2, fy = sy * 3.2;
+    if (n > 0) {
+      fx += (ax / n - f.vx) * 1.5; fy += (ay / n - f.vy) * 1.5;
+      fx += (cx / n - f.x) * 0.55; fy += (cy / n - f.y) * 0.55;
+    }
+    // Wander
+    fx += Math.cos(state.time * 1.7 + f.seed) * 26; fy += Math.sin(state.time * 2.3 + f.seed * 1.3) * 26;
+    // Lantern attraction (only when lit)
+    const dl = Math.sqrt(dist2(f.x, f.y, state.lantern.x, state.lantern.y)) || 1;
+    if (!state.dimmed) {
+      const pull = dl < R ? 3.4 : 1.15; // gentle draw even from beyond the glow
+      fx += (state.lantern.x - f.x) / dl * pull * 60;
+      fy += (state.lantern.y - f.y) / dl * pull * 60;
+      // soft orbit so they swirl around the lantern instead of stacking
+      fx += (-(f.y - state.lantern.y)) / dl * (dl < 90 ? 34 : 0);
+      fy += ((f.x - state.lantern.x)) / dl * (dl < 90 ? 34 : 0);
+    } else {
+      fx += -f.vx * 1.6; fy += -f.vy * 1.6; // hover in place
+    }
+    if (state.windNow.active) { fx += state.windNow.x * 0.85; fy += state.windNow.y * 0.85; }
+    f.vx += fx * dt; f.vy += fy * dt;
+    const sp = Math.hypot(f.vx, f.vy), MAXS = 235, MINS = 26;
+    if (sp > MAXS) { f.vx = f.vx / sp * MAXS; f.vy = f.vy / sp * MAXS; }
+    else if (sp < MINS && sp > 0.01) { f.vx = f.vx / sp * MINS; f.vy = f.vy / sp * MINS; }
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    f.x = clamp(f.x, 14, L.W - 14); f.y = clamp(f.y, 14, L.H - 14);
+    f.trail.push({ x: f.x, y: f.y }); if (f.trail.length > 9) f.trail.shift();
+  }
+  // Brambles + goal
+  for (let i = flies.length - 1; i >= 0; i--) {
+    const f = flies[i];
+    let dead = false;
+    for (const b of L.brambles) if (dist2(f.x, f.y, b.x, b.y) < (b.r - 6) * (b.r - 6)) { dead = true; break; }
+    if (dead) { burst(f.x, f.y, 10, "#c77dff", 130, 0.5); flies.splice(i, 1); state.lost++; AudioSys.thud(); state.shake = Math.max(state.shake, 4); checkFail("bramble"); continue; }
+    if (dist2(f.x, f.y, L.goal.x, L.goal.y) < 52 * 52) {
+      flies.splice(i, 1); state.delivered++;
+      burst(L.goal.x, L.goal.y, 16, "#ffe98a", 170, 0.7); floater(L.goal.x, L.goal.y - 56, "+1 home", "#ffe98a");
+      AudioSys.chime(); checkWin(); continue;
+    }
+  }
+  // Bats
+  for (const b of state.bats) {
+    b.t -= dt;
+    if (b.st === "patrol") {
+      if (b.t <= 0) { b.tx = rand(120, L.W - 120); b.ty = rand(110, L.H - 110); b.t = rand(1.6, 3.2); }
+      steer(b, b.tx, b.ty, 95, dt);
+      // pick a target when the flock is lit and near
+      if (!state.dimmed && flies.length) {
+        let best = null, bd = 1e12;
+        for (const f of flies) { const d = dist2(b.x, b.y, f.x, f.y); if (d < bd) { bd = d; best = f; } }
+        if (best && bd < 330 * 330 && b.t < 1.4) { b.st = "tele"; b.t = 0.85; b.tx = best.x; b.ty = best.y; AudioSys.screech(); }
+      }
+    } else if (b.st === "tele") {
+      steer(b, b.tx, b.ty, 40, dt); // hover, tracking slowly
+      if (flies.length && !state.dimmed) { let best = null, bd = 1e12; for (const f of flies) { const d = dist2(b.x, b.y, f.x, f.y); if (d < bd) { bd = d; best = f; } } if (best) { b.tx = best.x; b.ty = best.y; } }
+      if (b.t <= 0) { b.st = "dive"; b.t = 0.55; b.diveX = b.tx; b.diveY = b.ty; }
+      if (state.dimmed) { b.st = "patrol"; b.t = 1; }
+    } else if (b.st === "dive") {
+      steer(b, b.diveX, b.diveY, 430, dt);
+      for (let i = flies.length - 1; i >= 0; i--) {
+        if (dist2(b.x, b.y, flies[i].x, flies[i].y) < 27 * 27) {
+          burst(flies[i].x, flies[i].y, 14, "#ff7d9c", 170, 0.55);
+          flies.splice(i, 1); state.lost++; state.shake = 9; state.hitstop = 0.09; state.flashT = 0.35;
+          AudioSys.thud(); checkFail("bat"); break;
+        }
+      }
+      if (b.t <= 0) { b.st = "cool"; b.t = rand(1.8, 2.6); }
+    } else { // cool
+      steer(b, b.x + Math.cos(state.time + b.seed) * 60, 130 + Math.sin(state.time * 0.7 + b.seed) * 40, 80, dt);
+      if (b.t <= 0) { b.st = "patrol"; b.t = 0.5; }
+    }
+    b.x = clamp(b.x, 20, L.W - 20); b.y = clamp(b.y, 20, L.H - 20);
+  }
+  // Particles / floaters / pulse rings
+  for (let i = state.parts.length - 1; i >= 0; i--) { const p = state.parts[i]; p.life -= dt; if (p.life <= 0) { state.parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= (1 - dt * 1.4); p.vy *= (1 - dt * 1.4); }
+  for (let i = state.floaters.length - 1; i >= 0; i--) { const f = state.floaters[i]; f.life -= dt; f.y -= 34 * dt; if (f.life <= 0) state.floaters.splice(i, 1); }
+  for (let i = state.pulseFx.length - 1; i >= 0; i--) { const p = state.pulseFx[i]; p.r += 560 * dt; p.a -= dt * 1.5; if (p.a <= 0) state.pulseFx.splice(i, 1); }
+  for (const a of state.ambient) { a.x += Math.cos(state.time * 0.3 + a.ph) * a.drift * dt; a.y += Math.sin(state.time * 0.4 + a.ph) * a.drift * 0.6 * dt; }
+  // Camera follows flock centroid, biased to the lantern
+  let cx = state.lantern.x, cy = state.lantern.y, n = 1;
+  if (flies.length) { let sx = 0, sy = 0; for (const f of flies) { sx += f.x; sy += f.y; } cx = (sx / flies.length) * 0.55 + state.lantern.x * 0.45; cy = (sy / flies.length) * 0.55 + state.lantern.y * 0.45; }
+  const tx = clamp(cx - VW / 2, 0, Math.max(0, L.W - VW)), ty = clamp(cy - VH / 2, 0, Math.max(0, L.H - VH));
+  state.cam.x += (tx - state.cam.x) * Math.min(1, dt * 3.2);
+  state.cam.y += (ty - state.cam.y) * Math.min(1, dt * 3.2);
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 26);
+  if (state.flashT > 0) state.flashT -= dt;
+  // Timer
+  state.timeLeft -= dt;
+  if (state.timeLeft <= 0) { state.timeLeft = 0; endLevel(false, "Time ran out — the hollow went dark before enough fireflies made it home."); }
+  updateHUD();
+}
+function steer(b, tx, ty, spd, dt) {
+  const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
+  b.vx += (dx / d * spd - b.vx) * Math.min(1, dt * 3.4);
+  b.vy += (dy / d * spd - b.vy) * Math.min(1, dt * 3.4);
+  b.x += b.vx * dt; b.y += b.vy * dt;
+}
+function checkWin() {
+  const L = LEVELS[state.levelIdx];
+  if (!state.ended && state.delivered >= L.quota) endLevel(true);
+}
+function checkFail(how) {
+  const L = LEVELS[state.levelIdx];
+  if (state.ended) return;
+  if (state.delivered + state.flies.length < L.quota) {
+    endLevel(false, how === "bat" ? "The bats took too many — fewer remain than the hollow needs." : "Too many fireflies were lost to the thorns — the quota can no longer be met.");
+  }
+}
+function endLevel(won, reason) {
+  if (state.ended) return;
+  state.ended = true;
+  const L = LEVELS[state.levelIdx], idx = state.levelIdx;
+  if (won) {
+    state.mode = "done";
+    let stars = 1;
+    if (state.lost <= 1) stars++;
+    if (state.timeLeft >= L.time * 0.22 || state.delivered >= L.quota + 4) stars++;
+    state.score = state.delivered * 100 + Math.round(state.timeLeft) * 5 + (state.lost === 0 ? 250 : 0) + (stars - 1) * 150;
+    if (stars > (save.stars[idx] || 0)) save.stars[idx] = stars;
+    if (state.score > (save.scores[idx] || 0)) save.scores[idx] = state.score;
+    persist();
+    document.getElementById("cs-delivered").textContent = state.delivered;
+    document.getElementById("cs-lost").textContent = state.lost;
+    document.getElementById("cs-time").textContent = Math.ceil(state.timeLeft) + "s";
+    document.getElementById("cs-score").textContent = state.score;
+    document.getElementById("cs-note").textContent =
+      stars === 3 ? "A perfect night — the hollow glows bright with your flock." :
+      stars === 2 ? (state.lost > 1 ? "Home safe! Lose one or fewer fireflies for another star." : "Home safe! Finish with more time to spare for another star.") :
+      "Home safe. Replay for more stars: lose fewer fireflies and finish faster.";
+    const spans = document.querySelectorAll("#complete-stars span");
+    spans.forEach((s, i) => { s.className = i < stars ? "earned" : ""; s.textContent = "★"; });
+    document.getElementById("btn-next").style.display = idx >= LEVELS.length - 1 ? "none" : "";
+    document.getElementById("btn-next").textContent = idx >= LEVELS.length - 1 ? "" : (idx === LEVELS.length - 2 ? "Final Level →" : "Next Level →");
+    if (idx >= LEVELS.length - 1) document.querySelector("#screen-complete .panel-title").textContent = "The Grove Is Lit! 🎉";
+    else document.querySelector("#screen-complete .panel-title").textContent = "Home Safe!";
+    AudioSys.win();
+    showScreen("screen-complete");
+  } else {
+    state.mode = "over";
+    document.getElementById("go-reason").textContent = reason || "The night wins this time.";
+    document.getElementById("go-delivered").textContent = state.delivered;
+    document.getElementById("go-needed").textContent = L.quota;
+    document.getElementById("go-lost").textContent = state.lost;
+    AudioSys.lose();
+    showScreen("screen-gameover");
+  }
+  document.getElementById("hud").classList.remove("on");
+  document.getElementById("hud-status").classList.remove("on");
+  document.getElementById("touch-btns").classList.remove("on");
+}
+
+/* ---------------- Rendering ---------------- */
+const glowSprite = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,246,180,1)"); gr.addColorStop(0.25, "rgba(255,220,90,0.55)");
+  gr.addColorStop(0.6, "rgba(255,190,60,0.16)"); gr.addColorStop(1, "rgba(255,180,50,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+})();
+let skyGrad = null, skyH = 0;
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const inGame = state.mode === "play" || state.mode === "done" || state.mode === "over";
+  const L = inGame ? LEVELS[state.levelIdx] : null;
+  const camX = inGame ? state.cam.x : 0, camY = inGame ? state.cam.y : 0;
+  const t = performance.now() / 1000;
+  // Sky
+  if (!skyGrad || skyH !== VH) { skyGrad = ctx.createLinearGradient(0, 0, 0, VH);
+    skyGrad.addColorStop(0, "#060b22"); skyGrad.addColorStop(0.55, "#0b1638"); skyGrad.addColorStop(1, "#13224d"); skyH = VH; }
+  ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, VW, VH);
+  // Stars (parallax 0.1)
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  for (let i = 0; i < 90; i++) {
+    const sx = ((i * 173.3) % 1600) - camX * 0.08, sy = ((i * 97.7) % 700) - camY * 0.05;
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.7 + i));
+    ctx.globalAlpha = tw * 0.8; ctx.fillRect(((sx % (VW + 40)) + VW + 40) % (VW + 40) - 20, ((sy % (VH + 40)) + VH + 40) % (VH + 40) - 20, i % 5 === 0 ? 2.2 : 1.3, i % 5 === 0 ? 2.2 : 1.3);
+  }
+  ctx.globalAlpha = 1;
+  // Moon
+  const mx = VW - 130 - camX * 0.04, my = 84 - camY * 0.03;
+  ctx.fillStyle = "#f4ecd0"; ctx.beginPath(); ctx.arc(mx, my, 30, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "rgba(11,22,56,0.9)"; ctx.beginPath(); ctx.arc(mx + 13, my - 7, 25, 0, 6.29); ctx.fill();
+  // Parallax hills
+  drawHills(camX * 0.18, VH * 0.72, 60, "#0d1a3e", 0.9);
+  drawHills(camX * 0.38, VH * 0.82, 80, "#0a142f", 1.4);
+  if (!inGame) { renderTitleScene(t); return; }
+  ctx.save();
+  const shx = state.shake ? rand(-state.shake, state.shake) : 0, shy = state.shake ? rand(-state.shake, state.shake) : 0;
+  ctx.translate(-camX + shx, -camY + shy);
+  // Ground
+  const gg = ctx.createLinearGradient(0, camY, 0, camY + VH);
+  gg.addColorStop(0, "rgba(10,26,20,0)"); gg.addColorStop(1, "rgba(6,18,14,0.55)");
+  ctx.fillStyle = gg; ctx.fillRect(camX - 10, camY - 10, VW + 20, VH + 20);
+  // World border
+  ctx.strokeStyle = "rgba(140,180,255,0.14)"; ctx.lineWidth = 3; ctx.strokeRect(4, 4, L.W - 8, L.H - 8);
+  // Darkness pools (under light, they read as voids)
+  for (const d of L.darkness) {
+    const gr = ctx.createRadialGradient(d.x, d.y, d.r * 0.25, d.x, d.y, d.r);
+    gr.addColorStop(0, "rgba(2,2,10,0.88)"); gr.addColorStop(0.8, "rgba(3,4,14,0.6)"); gr.addColorStop(1, "rgba(3,4,14,0)");
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = "rgba(120,110,220,0.25)"; ctx.setLineDash([6, 9]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r - 4, 0, 6.29); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // Spawn grove
+  pulseGlow(L.spawn.x, L.spawn.y, 54 + Math.sin(t * 2) * 6, "rgba(110,255,170,");
+  drawBush(L.spawn.x, L.spawn.y + 26, 46, "#0e2c1c");
+  ctx.fillStyle = "rgba(190,255,215,0.9)"; ctx.font = "600 13px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("GROVE", L.spawn.x, L.spawn.y + 62);
+  // Home tree + hollow
+  drawTree(L.goal.x, L.goal.y);
+  // Brambles
+  for (const b of L.brambles) drawBramble(b.x, b.y, b.r, t);
+  // Ambient pollen
+  ctx.fillStyle = "rgba(200,230,255,0.5)";
+  for (const a of state.ambient) { ctx.globalAlpha = 0.25 + 0.3 * Math.sin(t + a.ph); ctx.beginPath(); ctx.arc(a.x, a.y, a.s, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // Lantern light (additive)
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  const lr = state.lantern.r * (state.dimmed ? 1 : 1 + Math.sin(t * 3.1) * 0.03);
+  const lg = ctx.createRadialGradient(state.lantern.x, state.lantern.y, 0, state.lantern.x, state.lantern.y, lr);
+  lg.addColorStop(0, state.dimmed ? "rgba(255,190,90,0.10)" : "rgba(255,214,110,0.30)");
+  lg.addColorStop(0.55, state.dimmed ? "rgba(255,180,80,0.04)" : "rgba(255,190,80,0.12)");
+  lg.addColorStop(1, "rgba(255,180,80,0)");
+  ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(state.lantern.x, state.lantern.y, lr, 0, 6.29); ctx.fill();
+  // Firefly trails + bodies
+  for (const f of state.flies) {
+    ctx.strokeStyle = "rgba(255,220,110,0.20)"; ctx.lineWidth = 1.6; ctx.beginPath();
+    f.trail.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }); ctx.stroke();
+  }
+  for (const f of state.flies) {
+    const s = 26 + Math.sin(t * 6 + f.ph) * 5;
+    ctx.drawImage(glowSprite, f.x - s / 2, f.y - s / 2, s, s);
+    ctx.fillStyle = "#fff7c4"; ctx.beginPath(); ctx.arc(f.x, f.y, 2.1, 0, 6.29); ctx.fill();
+  }
+  ctx.restore();
+  // Pulse rings
+  for (const p of state.pulseFx) { ctx.strokeStyle = "rgba(255,233,138," + Math.max(0, p.a) + ")"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.stroke(); }
+  // Particles
+  for (const p of state.parts) {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+    ctx.fillStyle = p.color;
+    if (p.leaf) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.life * 4); ctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r); ctx.restore(); }
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  // Bats
+  for (const b of state.bats) drawBat(b, t);
+  // Lantern (the keeper's lamp, drawn at cursor)
+  drawLantern(state.lantern.x, state.lantern.y, t);
+  // Floaters
+  ctx.font = "700 15px sans-serif"; ctx.textAlign = "center";
+  for (const f of state.floaters) { ctx.globalAlpha = clamp(f.life, 0, 1); ctx.fillStyle = f.color; ctx.fillText(f.txt, f.x, f.y); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // Hit flash
+  const fl = document.getElementById("flash");
+  fl.style.opacity = state.flashT > 0 ? String(clamp(state.flashT * 1.6, 0, 0.85)) : "0";
+  // Off-screen goal arrow
+  if (state.mode === "play") drawGoalArrow(L);
+}
+function drawHills(off, baseY, amp, color, seed) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, VH);
+  for (let x = 0; x <= VW + 40; x += 40) {
+    const y = baseY - (Math.sin((x + off) * 0.004 * seed) * amp + Math.sin((x + off) * 0.011 * seed) * amp * 0.4);
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(VW, VH); ctx.closePath(); ctx.fill();
+  // tree silhouettes on the far ridge
+  ctx.fillStyle = color;
+  for (let i = 0; i < 7; i++) {
+    const tx = ((i * 311 + 90 - off * 0.6) % (VW + 160) + VW + 160) % (VW + 160) - 80;
+    const ty = baseY - Math.sin((tx + off) * 0.004 * seed) * amp - 6;
+    ctx.beginPath(); ctx.moveTo(tx - 13, ty); ctx.lineTo(tx, ty - 34); ctx.lineTo(tx + 13, ty); ctx.closePath(); ctx.fill();
+    ctx.fillRect(tx - 2, ty - 8, 4, 10);
+  }
+}
+function pulseGlow(x, y, r, prefix) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, prefix + "0.35)"); g.addColorStop(1, prefix + "0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+}
+function drawBush(x, y, r, color) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.22, r * 0.5, 0, 6.29); ctx.fill(); }
+}
+function drawTree(x, y) {
+  const t = performance.now() / 1000;
+  pulseGlow(x, y, 96 + Math.sin(t * 1.8) * 8, "rgba(255,214,110,");
+  ctx.fillStyle = "#241407"; // trunk
+  ctx.beginPath(); ctx.moveTo(x - 15, y + 66); ctx.quadraticCurveTo(x - 8, y, x - 20, y - 52);
+  ctx.lineTo(x + 20, y - 52); ctx.quadraticCurveTo(x + 8, y, x + 15, y + 66); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#0d2417"; // canopy
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 40, y - 74 + Math.sin(a) * 20, 37, 0, 6.29); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x, y - 84, 44, 0, 6.29); ctx.fill();
+  // hollow
+  const hg = ctx.createRadialGradient(x, y + 6, 2, x, y + 6, 26);
+  hg.addColorStop(0, "#ffe98a"); hg.addColorStop(0.6, "#c98a2d"); hg.addColorStop(1, "rgba(60,35,5,0)");
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(x, y + 6, 15, 20, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "rgba(255,243,176,0.95)"; ctx.font = "600 13px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("HOME TREE", x, y + 96);
+}
+function drawBramble(x, y, r, t) {
+  ctx.fillStyle = "rgba(24,10,34,0.92)";
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = "#7a4fa3"; ctx.lineWidth = 2.4;
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * 6.28 + Math.sin(t * 0.6 + i) * 0.05;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(a + 0.5) * r * 0.6, y + Math.sin(a + 0.5) * r * 0.6, x + Math.cos(a) * r * 0.96, y + Math.sin(a) * r * 0.96);
+    ctx.stroke();
+    const tx = x + Math.cos(a) * r * 0.96, ty = y + Math.sin(a) * r * 0.96;
+    ctx.fillStyle = "#e8b6ff"; ctx.beginPath(); ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - Math.sin(a) * 5 - Math.cos(a) * 3, ty + Math.cos(a) * 5 - Math.sin(a) * 3);
+    ctx.lineTo(tx + Math.sin(a) * 5 - Math.cos(a) * 3, ty - Math.cos(a) * 5 - Math.sin(a) * 3); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,120,200,0.8)";
+  for (let i = 0; i < 4; i++) { const a = i * 1.9 + 0.4; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45, 3, 0, 6.29); ctx.fill(); }
+}
+function drawBat(b, t) {
+  const flap = Math.sin(t * (b.st === "dive" ? 22 : 11) + b.seed) * (b.st === "dive" ? 7 : 11);
+  ctx.save(); ctx.translate(b.x, b.y);
+  if (b.vx < -8) ctx.scale(-1, 1);
+  ctx.fillStyle = b.st === "tele" ? "#2c1030" : "#170a22";
+  ctx.beginPath(); // body
+  ctx.ellipse(0, 0, 11, 8, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); // wings
+  ctx.moveTo(-4, -2); ctx.quadraticCurveTo(-20, -14 - flap, -30, -4 - flap); ctx.quadraticCurveTo(-22, 2, -16, -1); ctx.quadraticCurveTo(-10, 5, -4, 3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(4, -2); ctx.quadraticCurveTo(20, -14 - flap, 30, -4 - flap); ctx.quadraticCurveTo(22, 2, 16, -1); ctx.quadraticCurveTo(10, 5, 4, 3); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(-3, -13); ctx.lineTo(-1, -6); ctx.closePath(); ctx.fill(); // ears
+  ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(3, -13); ctx.lineTo(1, -6); ctx.closePath(); ctx.fill();
+  const telegraphing = b.st === "tele";
+  ctx.fillStyle = telegraphing ? (Math.sin(t * 26) > 0 ? "#ff3b3b" : "#ffd23b") : "#ff5964";
+  ctx.beginPath(); ctx.arc(-3.6, -1.5, telegraphing ? 2.1 : 1.5, 0, 6.29); ctx.arc(3.6, -1.5, telegraphing ? 2.1 : 1.5, 0, 6.29); ctx.fill();
+  if (telegraphing) { ctx.strokeStyle = "rgba(255,80,80," + (0.4 + 0.4 * Math.sin(t * 26)) + ")"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 24 + Math.sin(t * 26) * 3, 0, 6.29); ctx.stroke(); }
+  ctx.restore();
+}
+function drawLantern(x, y, t) {
+  ctx.save(); ctx.translate(x, y);
+  const bob = Math.sin(t * 2.2) * 2;
+  ctx.strokeStyle = "rgba(220,230,255,0.65)"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(0, -20 + bob); ctx.quadraticCurveTo(9, -11 + bob, 0, -5 + bob); ctx.stroke();
+  const g = ctx.createRadialGradient(0, bob, 1, 0, bob, 17);
+  g.addColorStop(0, "#fff6c9"); g.addColorStop(0.55, "#ffd94d"); g.addColorStop(1, "rgba(255,160,40,0.15)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, bob, 13, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = "#8a6420"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, bob, 13, 0, 6.29); ctx.stroke();
+  ctx.fillStyle = "#fffbe8"; ctx.beginPath(); ctx.arc(0, bob, 4.4, 0, 6.29); ctx.fill();
+  ctx.restore();
+  // custom cursor ring at exact mouse point
+  ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(x, y, 20 + Math.sin(t * 3) * 1.5, 0, 6.29); ctx.stroke();
+}
+function drawGoalArrow(L) {
+  const gx = L.goal.x - state.cam.x, gy = L.goal.y - state.cam.y;
+  if (gx > -40 && gx < VW + 40 && gy > -40 && gy < VH + 40) return;
+  const cx = clamp(gx, 44, VW - 44), cy = clamp(gy, 70, VH - 60);
+  const a = Math.atan2(gy - cy, gx - cx);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+  ctx.fillStyle = "rgba(255,217,77,0.9)";
+  ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-9, -9); ctx.lineTo(-4, 0); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,243,176,0.9)"; ctx.font = "600 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText("HOME", cx, cy + 24);
+}
+function renderTitleScene(t) {
+  // ambient fireflies drifting behind the title panel
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const f of state.titleFlies) {
+    f.x += f.vx * 0.016 + Math.cos(t + f.ph) * 0.3; f.y += f.vy * 0.016 + Math.sin(t * 1.3 + f.ph) * 0.25;
+    if (f.x < -20) f.x = VW + 20; if (f.x > VW + 20) f.x = -20;
+    if (f.y < -20) f.y = VH + 20; if (f.y > VH + 20) f.y = -20;
+    const s = 24 + Math.sin(t * 5 + f.ph) * 6;
+    ctx.drawImage(glowSprite, f.x - s / 2, f.y - s / 2, s, s);
+    ctx.fillStyle = "#fff7c4"; ctx.beginPath(); ctx.arc(f.x, f.y, f.s * 0.8, 0, 6.29); ctx.fill();
+  }
+  ctx.restore();
+  drawLantern(mouse.x, mouse.y, t);
+}
+
+/* ---------------- Main loop: fixed timestep ---------------- */
+let lastT = performance.now(), acc = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  let frame = (now - lastT) / 1000; lastT = now;
+  if (frame > 0.25) frame = 0.25;
+  if (state.mode === "play" && !state.paused) {
+    if (state.hitstop > 0) { state.hitstop -= frame; }
+    else { acc += frame; while (acc >= DT) { step(DT); acc -= DT; if (state.mode !== "play") { acc = 0; break; } } }
+  }
+  render();
+}
+requestAnimationFrame(loop);
+
+/* ---------------- HUD & screens ---------------- */
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, ms) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), ms || 2400);
+}
+function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+let lastHudKey = "";
+function updateHUD() {
+  if (state.mode !== "play") return;
+  const L = LEVELS[state.levelIdx];
+  const key = [state.delivered, state.flies.length, Math.ceil(state.timeLeft), state.pulseCd > 0 ? 1 : 0, state.dimmed ? 1 : 0, state.windNow.active ? 1 : 0].join("|");
+  if (key === lastHudKey) return; lastHudKey = key;
+  $("hud-objective").innerHTML = "Deliver <b>" + state.delivered + " / " + L.quota + "</b> fireflies";
+  $("pill-alive").innerHTML = "🪰 <b>" + state.flies.length + "</b> in flock · " + state.lost + " lost";
+  const bar = $("hud-timerbar"), frac = state.timeLeft / L.time;
+  bar.style.width = (frac * 100) + "%"; bar.className = frac < 0.25 ? "low" : ""; bar.id = "hud-timerbar";
+  $("hud-time").textContent = "⏱ " + fmtTime(state.timeLeft) + " of night left";
+  const pp = $("pill-pulse");
+  if (state.pulseCd > 0) { pp.innerHTML = "✦ Pulse recharging…"; pp.classList.remove("active"); }
+  else { pp.innerHTML = "✦ Pulse ready <b>(Space)</b>"; pp.classList.add("active"); }
+  $("pill-dim").style.display = state.dimmed ? "" : "none";
+  const wi = $("wind-ind");
+  if (L.wind && state.windNow.active) {
+    wi.classList.add("on");
+    const arrows = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+    const ai = ((Math.round(Math.atan2(state.windNow.y, state.windNow.x) / (Math.PI / 4)) % 8) + 8) % 8;
+    $("wind-pill").textContent = "🍃 Gust blowing " + arrows[ai];
+  } else wi.classList.remove("on");
+}
+const SCREENS = ["screen-title", "screen-howto", "screen-levels", "screen-pause", "screen-complete", "screen-gameover"];
+function showScreen(id) { SCREENS.forEach(s => $(s).classList.toggle("on", s === id)); }
+function setPaused(p) {
+  if (state.mode !== "play") return;
+  state.paused = p;
+  if (p) showScreen("screen-pause"); else showScreen(null);
+}
+function togglePause() { if (state.mode === "play") setPaused(!state.paused); }
+function toggleMute() {
+  save.muted = !save.muted; persist();
+  AudioSys.init(); AudioSys.setMuted(save.muted);
+  $("btn-mute").textContent = save.muted ? "🔇" : "🔊";
+  $("btn-mute2").textContent = save.muted ? "🔇 Sound Off" : "🔊 Sound On";
+}
+let touchDim = false;
+
+/* ---------------- Level select ---------------- */
+function buildLevelSelect() {
+  const wrap = $("level-list"); wrap.innerHTML = "";
+  CHAPTERS.forEach((chName, ch) => {
+    const h = document.createElement("div"); h.className = "chapter-title"; h.textContent = chName; wrap.appendChild(h);
+    const grid = document.createElement("div"); grid.className = "level-grid";
+    LEVELS.forEach((L, i) => {
+      if (L.ch !== ch) return;
+      const b = document.createElement("button"); b.className = "lvl-btn" + ((save.stars[i] || 0) > 0 ? " done" : "");
+      const unlocked = isUnlocked(i);
+      b.disabled = !unlocked;
+      const st = save.stars[i] || 0;
+      b.innerHTML = "<span class='num'>" + (unlocked ? (i + 1) : "🔒") + "</span><span class='nm'>" + L.name + "</span>" +
+        "<span class='st'>" + (unlocked ? [1, 2, 3].map(s => s <= st ? "★" : "<span class='off'>★</span>").join("") : "Locked") + "</span>";
+      b.addEventListener("click", () => { AudioSys.init(); startLevel(i); });
+      grid.appendChild(b);
+    });
+    wrap.appendChild(grid);
+  });
+}
+
+/* ---------------- Wiring ---------------- */
+function firstUnlockedIncomplete() { for (let i = 0; i < LEVELS.length; i++) if (isUnlocked(i) && !(save.stars[i] > 0)) return i; return 0; }
+$("btn-play").addEventListener("click", () => { AudioSys.init(); startLevel(totalStars() > 0 ? firstUnlockedIncomplete() : 0); });
+$("btn-levels").addEventListener("click", () => { AudioSys.init(); buildLevelSelect(); showScreen("screen-levels"); });
+$("btn-howto").addEventListener("click", () => showScreen("screen-howto"));
+$("btn-howto-back").addEventListener("click", () => showScreen(state.mode === "title" || state.mode === "done" || state.mode === "over" ? "screen-title" : null));
+$("btn-levels-back").addEventListener("click", () => showScreen("screen-title"));
+$("btn-mute").addEventListener("click", toggleMute);
+$("btn-mute2").addEventListener("click", toggleMute);
+$("btn-reset").addEventListener("click", () => { save = { stars: {}, scores: {}, muted: save.muted }; persist(); toast("Progress cleared."); });
+$("btn-pause").addEventListener("click", () => togglePause());
+$("btn-resume").addEventListener("click", () => setPaused(false));
+$("btn-restart").addEventListener("click", () => startLevel(state.levelIdx));
+$("btn-quit").addEventListener("click", () => { state.mode = "title"; state.paused = false; $("hud").classList.remove("on"); $("hud-status").classList.remove("on"); $("touch-btns").classList.remove("on"); buildLevelSelect(); showScreen("screen-levels"); });
+$("btn-next").addEventListener("click", () => { if (state.levelIdx + 1 < LEVELS.length) startLevel(state.levelIdx + 1); });
+$("btn-replay").addEventListener("click", () => startLevel(state.levelIdx));
+$("btn-tomap").addEventListener("click", () => { state.mode = "title"; buildLevelSelect(); showScreen("screen-levels"); });
+$("btn-retry").addEventListener("click", () => startLevel(state.levelIdx));
+$("btn-go-map").addEventListener("click", () => { state.mode = "title"; buildLevelSelect(); showScreen("screen-levels"); });
+$("tb-pulse").addEventListener("touchstart", e => { e.preventDefault(); doPulse(); }, { passive: false });
+$("tb-dim").addEventListener("touchstart", e => { e.preventDefault(); touchDim = true; }, { passive: false });
+$("tb-dim").addEventListener("touchend", () => { touchDim = false; });
+if (save.muted) { $("btn-mute").textContent = "🔇"; $("btn-mute2").textContent = "🔇 Sound Off"; }
+showScreen("screen-title");
+</script>
+</body>
+</html>
